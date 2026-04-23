@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=../lib/rotate.sh
+. "$ROOT_DIR/lib/rotate.sh"
+
+CONFIG_FILE="$ROOT_DIR/config/usage-rotate.yml"
+LOG_DIR=""
+ARCHIVE_DIR=""
+PATTERN=""
+RETENTION_MONTHS=""
+GZIP_LEVEL=""
+MONTH=""
+DRY_RUN=0
+VERBOSE=0
+
+usage() {
+  cat <<'USAGE'
+usage: usage-rotate [options]
+
+Rotate token usage logs into monthly gzip archives.
+
+Options:
+  --config PATH       configuration file (default: config/usage-rotate.yml)
+  --log-dir PATH      source directory containing usage logs
+  --archive-dir PATH  destination directory for .gz archives
+  --pattern GLOB      source filename pattern (default: usage-*.log)
+  --month YYYY-MM     archive month label (default: current UTC month)
+  --keep N            retention in months (default: 12)
+  --gzip-level N      compression level 1..9 (default: 6)
+  --dry-run           print planned actions without changing files
+  --verbose           print each archive operation
+  -h, --help          show this help
+USAGE
+}
+
+parse_args() {
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --config) CONFIG_FILE="$2"; shift 2 ;;
+      --log-dir) LOG_DIR="$2"; shift 2 ;;
+      --archive-dir) ARCHIVE_DIR="$2"; shift 2 ;;
+      --pattern) PATTERN="$2"; shift 2 ;;
+      --month) MONTH="$2"; shift 2 ;;
+      --keep) RETENTION_MONTHS="$2"; shift 2 ;;
+      --gzip-level) GZIP_LEVEL="$2"; shift 2 ;;
+      --dry-run) DRY_RUN=1; shift ;;
+      --verbose) VERBOSE=1; shift ;;
+      -h|--help) usage; exit 0 ;;
+      *) die "unknown argument: $1" ;;
+    esac
+  done
+}
+
+main() {
+  parse_args "$@"
+  [ -f "$CONFIG_FILE" ] || die "config not found: $CONFIG_FILE"
+  load_config "$CONFIG_FILE"
+  LOG_DIR="${LOG_DIR:-$CFG_LOG_DIR}"
+  ARCHIVE_DIR="${ARCHIVE_DIR:-$CFG_ARCHIVE_DIR}"
+  PATTERN="${PATTERN:-$CFG_PATTERN}"
+  RETENTION_MONTHS="${RETENTION_MONTHS:-$CFG_RETENTION_MONTHS}"
+  GZIP_LEVEL="${GZIP_LEVEL:-$CFG_GZIP_LEVEL}"
+  MONTH="${MONTH:-$(current_month)}"
+  validate_month "$MONTH"
+  validate_positive "keep" "$RETENTION_MONTHS"
+  validate_gzip "$GZIP_LEVEL"
+  [ -d "$LOG_DIR" ] || die "log directory not found: $LOG_DIR"
+  rotate_usage_logs "$LOG_DIR" "$ARCHIVE_DIR" "$PATTERN" "$MONTH" "$DRY_RUN"
+  prune_archives "$ARCHIVE_DIR" "$RETENTION_MONTHS" "$DRY_RUN"
+}
+
+main "$@"
