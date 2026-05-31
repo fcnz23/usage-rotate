@@ -2,5 +2,6 @@
   "log_dir": "var/log/usage",
   "archive_dir": "var/archive/usage",
   "pattern": "usage-*.log",
-  "retention_months": 12
+  "retention_months": 12,
+  "gzip_level": 6
 }
