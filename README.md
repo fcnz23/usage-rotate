@@ -56,6 +56,13 @@ var/archive/usage/2024-06-usage-2024-05.log.gz
 var/archive/usage/2024-06-usage-2024-06.log.gz
 ```
 
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Success. |
+| `1` | Usage, configuration, or filesystem error. |
+
 ## Tests
 
 ```sh
